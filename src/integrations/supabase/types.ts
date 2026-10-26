@@ -2084,6 +2084,10 @@ export type Database = {
           redemption_id: string
         }[]
       }
+      registrar_clique_revendedor: {
+        Args: { p_codigo: string; p_visitante: string }
+        Returns: boolean
+      }
       reject_device: { Args: { p_device_id: string }; Returns: undefined }
       reject_join_request: {
         Args: { p_actor: string; p_request_id: string }

@@ -21,6 +21,7 @@ import {
   type PromoCodeInfo,
 } from "@/lib/promo-code";
 import { fetchLaunchOffer } from "@/lib/launch-offer";
+import { lerIndicacao } from "@/lib/indicacao";
 
 export type DialogAction = "subscribe" | "trial" | "free";
 
@@ -211,6 +212,8 @@ export function PlanCheckoutDialog({
     setStatus("loading");
 
     const codigoAplicado = promoState.status === "valid" ? promoState.info.code : undefined;
+    // Revendedor do link /r/<codigo> que trouxe este navegador (lib/indicacao).
+    const indicacao = lerIndicacao();
 
     const base = {
       company_name: form.empresa.trim(),
@@ -219,6 +222,7 @@ export function PlanCheckoutDialog({
       plan_code: plan.planCode,
       consent: true,
       ...(showsVoucher && codigoAplicado ? { promo_code: codigoAplicado } : {}),
+      ...(indicacao ? { indicacao } : {}),
     };
 
     try {

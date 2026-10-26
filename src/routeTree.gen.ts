@@ -17,6 +17,7 @@ import { Route as DownloadRouteImport } from './routes/download'
 import { Route as ComoSurgiuRouteImport } from './routes/como-surgiu'
 import { Route as AndroidRouteImport } from './routes/android'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as RCodigoRouteImport } from './routes/r.$codigo'
 
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
@@ -58,6 +59,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RCodigoRoute = RCodigoRouteImport.update({
+  id: '/r/$codigo',
+  path: '/r/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -68,6 +74,7 @@ export interface FileRoutesByFullPath {
   '/obrigado': typeof ObrigadoRoute
   '/otto': typeof OttoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/r/$codigo': typeof RCodigoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -78,6 +85,7 @@ export interface FileRoutesByTo {
   '/obrigado': typeof ObrigadoRoute
   '/otto': typeof OttoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/r/$codigo': typeof RCodigoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,6 +97,7 @@ export interface FileRoutesById {
   '/obrigado': typeof ObrigadoRoute
   '/otto': typeof OttoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/r/$codigo': typeof RCodigoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,6 +110,7 @@ export interface FileRouteTypes {
     | '/obrigado'
     | '/otto'
     | '/privacidade'
+    | '/r/$codigo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -111,6 +121,7 @@ export interface FileRouteTypes {
     | '/obrigado'
     | '/otto'
     | '/privacidade'
+    | '/r/$codigo'
   id:
     | '__root__'
     | '/'
@@ -121,6 +132,7 @@ export interface FileRouteTypes {
     | '/obrigado'
     | '/otto'
     | '/privacidade'
+    | '/r/$codigo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -132,6 +144,7 @@ export interface RootRouteChildren {
   ObrigadoRoute: typeof ObrigadoRoute
   OttoRoute: typeof OttoRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  RCodigoRoute: typeof RCodigoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -192,6 +205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/r/$codigo': {
+      id: '/r/$codigo'
+      path: '/r/$codigo'
+      fullPath: '/r/$codigo'
+      preLoaderRoute: typeof RCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -204,6 +224,7 @@ const rootRouteChildren: RootRouteChildren = {
   ObrigadoRoute: ObrigadoRoute,
   OttoRoute: OttoRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  RCodigoRoute: RCodigoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
