@@ -69,6 +69,11 @@ export function Footer() {
                 </a>
               </li>
               <li>
+                <a href="/revendedor" className="hover:text-text">
+                  Seja um revendedor
+                </a>
+              </li>
+              <li>
                 <a href="/privacidade" className="hover:text-text">
                   Política de Privacidade
                 </a>

@@ -17,6 +17,10 @@ import { Route as DownloadRouteImport } from './routes/download'
 import { Route as ComoSurgiuRouteImport } from './routes/como-surgiu'
 import { Route as AndroidRouteImport } from './routes/android'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as RevendedorIndexRouteImport } from './routes/revendedor.index'
+import { Route as RevendedorPainelRouteImport } from './routes/revendedor.painel'
+import { Route as RCodigoRouteImport } from './routes/r.$codigo'
+import { Route as RevendedorAcessoChaveRouteImport } from './routes/revendedor.acesso.$chave'
 
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
@@ -58,6 +62,26 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RevendedorIndexRoute = RevendedorIndexRouteImport.update({
+  id: '/revendedor/',
+  path: '/revendedor/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RevendedorPainelRoute = RevendedorPainelRouteImport.update({
+  id: '/revendedor/painel',
+  path: '/revendedor/painel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RCodigoRoute = RCodigoRouteImport.update({
+  id: '/r/$codigo',
+  path: '/r/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RevendedorAcessoChaveRoute = RevendedorAcessoChaveRouteImport.update({
+  id: '/revendedor/acesso/$chave',
+  path: '/revendedor/acesso/$chave',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -68,6 +92,10 @@ export interface FileRoutesByFullPath {
   '/obrigado': typeof ObrigadoRoute
   '/otto': typeof OttoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/r/$codigo': typeof RCodigoRoute
+  '/revendedor/painel': typeof RevendedorPainelRoute
+  '/revendedor/': typeof RevendedorIndexRoute
+  '/revendedor/acesso/$chave': typeof RevendedorAcessoChaveRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -78,6 +106,10 @@ export interface FileRoutesByTo {
   '/obrigado': typeof ObrigadoRoute
   '/otto': typeof OttoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/r/$codigo': typeof RCodigoRoute
+  '/revendedor/painel': typeof RevendedorPainelRoute
+  '/revendedor': typeof RevendedorIndexRoute
+  '/revendedor/acesso/$chave': typeof RevendedorAcessoChaveRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,6 +121,10 @@ export interface FileRoutesById {
   '/obrigado': typeof ObrigadoRoute
   '/otto': typeof OttoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/r/$codigo': typeof RCodigoRoute
+  '/revendedor/painel': typeof RevendedorPainelRoute
+  '/revendedor/': typeof RevendedorIndexRoute
+  '/revendedor/acesso/$chave': typeof RevendedorAcessoChaveRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,6 +137,10 @@ export interface FileRouteTypes {
     | '/obrigado'
     | '/otto'
     | '/privacidade'
+    | '/r/$codigo'
+    | '/revendedor/painel'
+    | '/revendedor/'
+    | '/revendedor/acesso/$chave'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -111,6 +151,10 @@ export interface FileRouteTypes {
     | '/obrigado'
     | '/otto'
     | '/privacidade'
+    | '/r/$codigo'
+    | '/revendedor/painel'
+    | '/revendedor'
+    | '/revendedor/acesso/$chave'
   id:
     | '__root__'
     | '/'
@@ -121,6 +165,10 @@ export interface FileRouteTypes {
     | '/obrigado'
     | '/otto'
     | '/privacidade'
+    | '/r/$codigo'
+    | '/revendedor/painel'
+    | '/revendedor/'
+    | '/revendedor/acesso/$chave'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -132,6 +180,10 @@ export interface RootRouteChildren {
   ObrigadoRoute: typeof ObrigadoRoute
   OttoRoute: typeof OttoRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  RCodigoRoute: typeof RCodigoRoute
+  RevendedorPainelRoute: typeof RevendedorPainelRoute
+  RevendedorIndexRoute: typeof RevendedorIndexRoute
+  RevendedorAcessoChaveRoute: typeof RevendedorAcessoChaveRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -192,6 +244,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/revendedor/': {
+      id: '/revendedor/'
+      path: '/revendedor'
+      fullPath: '/revendedor/'
+      preLoaderRoute: typeof RevendedorIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/revendedor/painel': {
+      id: '/revendedor/painel'
+      path: '/revendedor/painel'
+      fullPath: '/revendedor/painel'
+      preLoaderRoute: typeof RevendedorPainelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/r/$codigo': {
+      id: '/r/$codigo'
+      path: '/r/$codigo'
+      fullPath: '/r/$codigo'
+      preLoaderRoute: typeof RCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/revendedor/acesso/$chave': {
+      id: '/revendedor/acesso/$chave'
+      path: '/revendedor/acesso/$chave'
+      fullPath: '/revendedor/acesso/$chave'
+      preLoaderRoute: typeof RevendedorAcessoChaveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -204,6 +284,10 @@ const rootRouteChildren: RootRouteChildren = {
   ObrigadoRoute: ObrigadoRoute,
   OttoRoute: OttoRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  RCodigoRoute: RCodigoRoute,
+  RevendedorPainelRoute: RevendedorPainelRoute,
+  RevendedorIndexRoute: RevendedorIndexRoute,
+  RevendedorAcessoChaveRoute: RevendedorAcessoChaveRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
