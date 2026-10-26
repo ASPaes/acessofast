@@ -701,7 +701,9 @@ export function OttoGuia() {
     responder(o);
   }
 
-  if (!visivel) return null;
+  // A área do revendedor (/revendedor/painel e o link de acesso) é de quem já é
+  // parceiro: o guia de vendas só atrapalharia. A página de cadastro (/revendedor) fica com ele.
+  if (!visivel || pagina.startsWith("/revendedor/")) return null;
 
   const cara: OttoEstado = feliz && !digitando ? "ola" : estado;
 
