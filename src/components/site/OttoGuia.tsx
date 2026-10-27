@@ -443,9 +443,12 @@ export function OttoGuia() {
     depois(ESPERA_ENTRADA, () => {
       const { oi, acordando } = saudacaoDaHora();
       const fechou = lerSessao(CHAVE) === "fechado";
+      // No celular a conversa aberta cobre mais da metade da tela: lá ele cumprimenta no
+      // balãozinho e a conversa só abre quando a pessoa toca nele.
+      const telaPequena = window.matchMedia("(max-width: 639px)").matches;
       setVisivel(true);
       const cumprimentar = () => {
-        if (fechou) {
+        if (fechou || telaPequena) {
           mostrarRecado({ otto: "ola", fala: `${oi} Tô aqui no canto se precisar.` });
           return;
         }
@@ -785,7 +788,7 @@ export function OttoGuia() {
           {/* Pontinha do balão, apontando para a cabeça do Otto logo abaixo. */}
           <span
             aria-hidden
-            className="absolute -bottom-[7px] right-[41px] h-3.5 w-3.5 rotate-45 border-b border-r border-border bg-surface sm:right-[65px]"
+            className="absolute -bottom-[7px] right-[25px] h-3.5 w-3.5 rotate-45 border-b border-r border-border bg-surface sm:right-[65px]"
           />
         </div>
       )}
@@ -795,7 +798,7 @@ export function OttoGuia() {
           <div
             key={recado.id}
             role="status"
-            className="otto-guia-painel relative mb-8 w-[min(17rem,calc(100vw-9rem))] rounded-2xl rounded-br-md border border-border bg-surface p-3 pr-8 shadow-lg sm:mb-12"
+            className="otto-guia-painel relative mb-6 w-[min(12.5rem,calc(100vw-7rem))] rounded-2xl rounded-br-md border border-border bg-surface p-3 pr-8 shadow-lg sm:mb-12 sm:w-[min(17rem,calc(100vw-9rem))]"
           >
             <button
               type="button"
@@ -836,7 +839,8 @@ export function OttoGuia() {
           className="otto-guia-entra -mt-2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary sm:-mt-3"
         >
           <span key={pulo} className={cn("block", pulo > 0 && "otto-guia-pulo")}>
-            <Otto estado={cara} seguirMouse className="w-24 sm:w-36" />
+            {/* No celular, menor: com 96px ele tampava o texto da página por baixo. */}
+            <Otto estado={cara} seguirMouse className="w-16 sm:w-36" />
           </span>
         </button>
       </div>

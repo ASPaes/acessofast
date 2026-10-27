@@ -81,11 +81,14 @@ function RevendedorPage() {
     <div className="min-h-screen text-text">
       <Header />
       <main>
-        <section className="relative overflow-hidden pt-32 pb-24 mesh-hero">
-          <div className="relative mx-auto grid max-w-6xl gap-14 px-6 lg:grid-cols-[1.1fr_1fr] lg:items-start">
-            <div>
-              <Otto estado="ola" className="w-20" />
-              <p className="mt-6 text-sm font-semibold uppercase tracking-[0.14em] text-primary">
+        <section className="relative overflow-hidden pt-28 pb-24 mesh-hero sm:pt-32">
+          {/* No celular: título, formulário e só depois o passo a passo, para o cadastro não
+              ficar lá embaixo. No desktop o formulário fica à direita, acompanhando a rolagem. */}
+          <div className="relative mx-auto grid max-w-6xl gap-10 px-6 lg:grid-cols-[1.1fr_1fr] lg:gap-x-14">
+            <div className="lg:col-start-1">
+              {/* O Otto flutuante já está na tela; no celular, dois ocupariam espaço demais. */}
+              <Otto estado="ola" className="hidden w-20 sm:block" />
+              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-primary sm:mt-6">
                 Programa de revendedores
               </p>
               <h1 className="mt-3 text-balance text-4xl font-extrabold tracking-tight text-text sm:text-5xl md:leading-[1.08]">
@@ -96,8 +99,54 @@ function RevendedorPage() {
                 Você recebe um link só seu. Cada empresa que contratar por ele e pagar o primeiro
                 plano rende R$ 50, pagos por Pix até o dia 30 do mês.
               </p>
+            </div>
 
-              <ol id="regras" className="mt-10 space-y-4">
+            <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+              <div className="lg:sticky lg:top-28">
+                <div className="rounded-card border border-border bg-surface p-6 shadow-soft sm:p-8">
+                  {jaEntrou ? (
+                    <SessaoAberta onSair={() => setJaEntrou(false)} />
+                  ) : (
+                    <>
+                      <div
+                        role="tablist"
+                        className="grid grid-cols-2 gap-1 rounded-btn border border-border bg-surface-2 p-1"
+                      >
+                        {/* No celular o rótulo curto cabe numa linha só. */}
+                        {(
+                          [
+                            ["cadastro", "Cadastrar", "Quero ser revendedor"],
+                            ["entrar", "Entrar", "Já sou revendedor"],
+                          ] as const
+                        ).map(([valor, curto, longo]) => (
+                          <button
+                            key={valor}
+                            type="button"
+                            role="tab"
+                            aria-selected={aba === valor}
+                            onClick={() => setAba(valor)}
+                            className={`h-10 rounded-btn px-2 text-sm font-semibold transition-colors ${
+                              aba === valor
+                                ? "bg-surface text-text shadow-soft"
+                                : "text-text-muted hover:text-text"
+                            }`}
+                          >
+                            <span className="sm:hidden">{curto}</span>
+                            <span className="hidden sm:inline">{longo}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="mt-6">
+                        {aba === "cadastro" ? <FormCadastro /> : <FormEntrar />}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-start-1">
+              <ol id="regras" className="space-y-4">
                 {passos.map((p) => (
                   <li
                     key={p.n}
@@ -122,46 +171,6 @@ function RevendedorPage() {
                 vez por empresa. Mensalidades seguintes não somam de novo. Você acompanha as suas
                 vendas na sua área, com o WhatsApp e a senha do cadastro.
               </p>
-            </div>
-
-            <div className="lg:sticky lg:top-28">
-              <div className="rounded-card border border-border bg-surface p-6 shadow-soft sm:p-8">
-                {jaEntrou ? (
-                  <SessaoAberta onSair={() => setJaEntrou(false)} />
-                ) : (
-                  <>
-                    <div
-                      role="tablist"
-                      className="grid grid-cols-2 gap-1 rounded-btn border border-border bg-surface-2 p-1"
-                    >
-                      {(
-                        [
-                          ["cadastro", "Quero ser revendedor"],
-                          ["entrar", "Já sou revendedor"],
-                        ] as const
-                      ).map(([valor, rotulo]) => (
-                        <button
-                          key={valor}
-                          type="button"
-                          role="tab"
-                          aria-selected={aba === valor}
-                          onClick={() => setAba(valor)}
-                          className={`h-10 rounded-btn text-sm font-semibold transition-colors ${
-                            aba === valor
-                              ? "bg-surface text-text shadow-soft"
-                              : "text-text-muted hover:text-text"
-                          }`}
-                        >
-                          {rotulo}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="mt-6">
-                      {aba === "cadastro" ? <FormCadastro /> : <FormEntrar />}
-                    </div>
-                  </>
-                )}
-              </div>
             </div>
           </div>
         </section>

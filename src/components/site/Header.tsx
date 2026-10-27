@@ -76,12 +76,14 @@ export function Header() {
             Baixar
           </Link>
         </nav>
+        {/* No celular o rótulo longo quebrava em duas linhas e cobria o nome AcessoFast. */}
         <a
           href="/#contato"
           data-otto-feliz
-          className="inline-flex h-10 items-center justify-center rounded-btn bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-soft transition-all hover:bg-primary-hover hover:-translate-y-[1px]"
+          className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-btn bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-soft transition-all hover:bg-primary-hover hover:-translate-y-[1px]"
         >
-          Falar com especialista
+          <span className="sm:hidden">Fale conosco</span>
+          <span className="hidden sm:inline">Falar com especialista</span>
         </a>
       </div>
     </header>
