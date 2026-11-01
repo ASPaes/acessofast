@@ -351,14 +351,16 @@ export function ProgressiveFluxLoader({
             varrendo ? sweepTransition : reduced ? FILL_TRANSITION_REDUCED : FILL_TRANSITION
           }
         >
-          {/* Também pausa fora da tela: é uma animação infinita. */}
+          {/* Também pausa fora da tela: é uma animação infinita. Animação CSS
+              (flux-sheen, em styles.css), não do framer-motion: lá o brilho andava
+              por JavaScript, reescrevendo o estilo 60 vezes por segundo, e a
+              página inteira se refazia a cada quadro enquanto os preços estavam
+              na tela. Em CSS a placa de vídeo desliza a camada sozinha. */}
           {!reduced && inView && (
-            <motion.span
+            <span
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-full"
+              className="flux-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-full"
               style={{ background: SHEEN_GRADIENT, mixBlendMode: "screen" }}
-              animate={{ x: ["-110%", "210%"] }}
-              transition={{ duration: 1.6, ease: "linear", repeat: Infinity }}
             />
           )}
         </motion.div>

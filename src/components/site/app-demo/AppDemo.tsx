@@ -80,17 +80,28 @@ export function AppDemo() {
     return () => ro.disconnect();
   }, []);
 
+  // Fora da tela o rodízio para: cada troca refaz e repinta o painel inteiro, e
+  // rodando escondido isso disputava a placa de vídeo com a rolagem.
+  const [naTela, setNaTela] = useState(true);
+  useEffect(() => {
+    const el = fitRef.current;
+    if (!el) return;
+    const observador = new IntersectionObserver(([entrada]) => setNaTela(entrada.isIntersecting));
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, []);
+
   // Sem interação o painel se apresenta sozinho; no primeiro clique ele para e
   // o controle passa pro usuário. Quem pediu menos movimento não vê rodízio.
   useEffect(() => {
-    if (!autoplay) return;
+    if (!autoplay || !naTela) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const id = window.setInterval(() => {
       setScreen((current) => ORDER[(ORDER.indexOf(current) + 1) % ORDER.length]);
     }, AUTOPLAY_MS);
     return () => window.clearInterval(id);
-  }, [autoplay]);
+  }, [autoplay, naTela]);
 
   function go(next: ScreenId) {
     setAutoplay(false);

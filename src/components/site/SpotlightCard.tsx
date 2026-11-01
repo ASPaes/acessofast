@@ -19,11 +19,14 @@ function applySpotlight() {
   pendingFrame = 0;
   const host = pendingHost;
   if (!host) return;
-  const cards = host.querySelectorAll<HTMLElement>("[data-spotlight]");
-  cards.forEach((card) => {
-    const rect = card.getBoundingClientRect();
-    card.style.setProperty("--spot-x", `${pendingX - rect.left}px`);
-    card.style.setProperty("--spot-y", `${pendingY - rect.top}px`);
+  // Lê a posição de todos antes de escrever em qualquer um: intercalando, cada
+  // leitura depois de uma escrita obrigava o navegador a recalcular o estilo no
+  // meio do quadro, uma vez por card.
+  const cards = [...host.querySelectorAll<HTMLElement>("[data-spotlight]")];
+  const rects = cards.map((card) => card.getBoundingClientRect());
+  cards.forEach((card, i) => {
+    card.style.setProperty("--spot-x", `${pendingX - rects[i].left}px`);
+    card.style.setProperty("--spot-y", `${pendingY - rects[i].top}px`);
   });
 }
 

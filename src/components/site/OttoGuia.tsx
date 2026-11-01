@@ -335,6 +335,14 @@ const SILENCIO_DEPOIS_DE_FALAR = 6000;
 const DURACAO_RECADO = 8000;
 /** Quanto tempo a seção precisa ficar no meio da tela para ele comentar. */
 const PERMANENCIA_NA_SECAO = 1200;
+/** Pulinho quando ele fala sem ninguém ter perguntado (comentário de seção). */
+const MOLA = "cubic-bezier(0.34, 1.56, 0.64, 1)";
+const PULO: Keyframe[] = [
+  { transform: "translateY(0) scale(1)", easing: MOLA },
+  { transform: "translateY(-16px) scale(1.04, 0.96)", offset: 0.3, easing: MOLA },
+  { transform: "translateY(0) scale(1.06, 0.92)", offset: 0.6, easing: MOLA },
+  { transform: "translateY(0) scale(1)" },
+];
 
 type Mensagem = { id: number; de: "otto" | "voce"; texto: string };
 
@@ -386,6 +394,7 @@ export function OttoGuia() {
   const [pulo, setPulo] = useState(0);
 
   const lista = useRef<HTMLDivElement>(null);
+  const pulador = useRef<HTMLSpanElement>(null);
   const timers = useRef<number[]>([]);
   const proximoId = useRef(0);
   const semMovimento = useRef(false);
@@ -474,6 +483,15 @@ export function OttoGuia() {
       el.scrollTop = el.scrollHeight;
     }
   }, [mensagens, digitando, opcoes]);
+
+  // O pulinho de quando ele fala sozinho. Anima o próprio elemento: trocar a
+  // `key` para reiniciar a animação CSS recriava o Otto inteiro a cada fala, e o
+  // navegador redesenhava todo o corpo dele (com os desfoques) no meio da visita.
+  useEffect(() => {
+    const el = pulador.current;
+    if (pulo === 0 || !el || semMovimento.current || typeof el.animate !== "function") return;
+    el.animate(PULO, 600);
+  }, [pulo]);
 
   // Esc fecha a conversa, como qualquer balão.
   useEffect(() => {
@@ -838,7 +856,7 @@ export function OttoGuia() {
           aria-label={aberto ? "Fechar conversa com o Otto" : "Falar com o Otto"}
           className="otto-guia-entra -mt-2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary sm:-mt-3"
         >
-          <span key={pulo} className={cn("block", pulo > 0 && "otto-guia-pulo")}>
+          <span ref={pulador} className="block">
             {/* No celular, menor: com 96px ele tampava o texto da página por baixo. */}
             <Otto estado={cara} seguirMouse className="w-16 sm:w-36" />
           </span>

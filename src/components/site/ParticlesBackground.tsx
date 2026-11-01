@@ -231,8 +231,22 @@ export function ParticlesBackground() {
     }
 
     function start() {
-      if (frame || !naTela || reducedMotion.matches || document.hidden) return;
+      if (frame || rolando || !naTela || reducedMotion.matches || document.hidden) return;
       frame = requestAnimationFrame(tick);
+    }
+
+    /* Rolando, o desenho também para e volta logo depois que a página assenta:
+       a deriva (11 px/s) não se nota com a página andando, e o processador fica
+       livre para o que está entrando na tela. */
+    let rolando = 0;
+    function handleScroll() {
+      if (!naTela) return;
+      stop();
+      window.clearTimeout(rolando);
+      rolando = window.setTimeout(() => {
+        rolando = 0;
+        start();
+      }, 160);
     }
 
     function resize() {
@@ -287,6 +301,7 @@ export function ParticlesBackground() {
     observador.observe(canvas);
 
     window.addEventListener("resize", resize);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
     window.addEventListener("pointercancel", releasePointer);
     window.addEventListener("blur", releasePointer);
@@ -296,8 +311,10 @@ export function ParticlesBackground() {
 
     return () => {
       stop();
+      window.clearTimeout(rolando);
       observador.disconnect();
       window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointercancel", releasePointer);
       window.removeEventListener("blur", releasePointer);
