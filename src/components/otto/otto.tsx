@@ -8,8 +8,9 @@ import { cn } from "@/lib/utils";
 // branco, olhos ovais, bochecha e formato padrão), passado para JSX. Mudança no
 // desenho se faz lá e se traz para cá; este arquivo é igual no painel e no site.
 //
-// As animações (flutuar, piscar, acenar…) ficam em styles.css, nas classes
-// `otto*`, e só rodam para quem não pediu movimento reduzido.
+// As animações (flutuar, acenar…) ficam em styles.css, nas classes `otto*`; a
+// piscada e o olhar que segue o mouse, aqui. Tudo só roda para quem não pediu
+// movimento reduzido.
 
 export type OttoEstado =
   | "parado"
@@ -230,28 +231,40 @@ function observarTela(el: HTMLElement) {
 // ---- o olhar ----
 // O rosto (olhos e bochechas) é uma camada própria que se desloca dentro da
 // tela. Fixo, pelas variáveis --otto-ox/--otto-oy (em unidades do desenho) que a
-// classe `otto-olhar` lê em styles.css. Seguindo o
-// mouse, por um ouvinte único da página: a cada quadro, cada Otto na tela olha
-// para o campo de formulário em foco, se houver, ou para o ponteiro.
+// classe `otto-olhar` lê em styles.css. Seguindo o mouse, por um ouvinte único da
+// página: cada Otto na tela olha para o campo de formulário em foco, se houver,
+// ou para o ponteiro.
 //
-// Desempenho (o site chegou a travar com a primeira versão, 19/10/2026):
+// Desempenho (o site travou com a primeira versão em 19/10/2026 e voltou a
+// engasgar com a segunda, medido em 01/11):
 // - move a camada do rosto inteira (um `transform` direto nela, que a placa de
 //   vídeo faz sem redesenhar), e não uma variável na raiz do Otto, que obrigava
 //   o navegador a recalcular e repintar o desenho inteiro;
+// - quem leva o rosto até o alvo é a transição do styles.css, que roda na placa
+//   de vídeo. Escrever a posição a cada quadro, sem transição, foi medido e é
+//   pior: cada escrita faz o navegador refazer a divisão da página em camadas
+//   (~3,5 ms por quadro no notebook de teste);
 // - lê a posição de todos primeiro e só depois escreve, para não forçar um
 //   layout novo a cada Otto;
 // - só escreve quando o rosto anda o bastante para se ver, no máximo 20 vezes
-//   por segundo, e ignora quem está fora da tela.
+//   por segundo, e ignora quem está fora da tela. Entre um passo e outro espera
+//   num timer, sem pedir quadros à toa;
+// - rolando a página, não persegue o mouse: mira de novo quando ela para.
 
 const OLHAR_X = 9; // deslocamento máximo do rosto, em unidades do desenho
 const OLHAR_Y = 6;
 const PASSO_MINIMO = 0.3; // abaixo disso, em unidades do desenho, não vale escrever
 const INTERVALO_DO_OLHAR = 50; // ms
+const ESPERA_DEPOIS_DE_ROLAR = 150; // ms
 type Seguidor = { rosto: HTMLElement | null; x: number; y: number };
 const seguidores = new Map<HTMLElement, Seguidor>();
 let ponteiro: { x: number; y: number } | null = null;
-let quadroPendente = false;
+let quadroPendente = 0;
 let ultimaMirada = 0;
+let esperaDoPasso = 0;
+let esperaDaRolagem = 0;
+
+const limitar = (n: number) => Math.max(-1, Math.min(1, n));
 
 function alvoDoOlhar() {
   const foco = document.activeElement;
@@ -263,11 +276,15 @@ function alvoDoOlhar() {
 }
 
 function mirarTodos(agora: number) {
-  quadroPendente = false;
-  // No máximo 20 vezes por segundo: a transição do rosto (styles.css) preenche
-  // o caminho entre um passo e outro, então o olho continua andando liso.
-  if (agora - ultimaMirada < INTERVALO_DO_OLHAR) {
-    pedirQuadro();
+  quadroPendente = 0;
+  const falta = INTERVALO_DO_OLHAR - (agora - ultimaMirada);
+  if (falta > 0) {
+    if (!esperaDoPasso) {
+      esperaDoPasso = window.setTimeout(() => {
+        esperaDoPasso = 0;
+        pedirQuadro();
+      }, falta);
+    }
     return;
   }
   ultimaMirada = agora;
@@ -283,8 +300,8 @@ function mirarTodos(agora: number) {
   // 2) só escrita
   for (const [s, r] of medidas) {
     const alcance = Math.max(r.width * 2.5, 200);
-    const x = Math.max(-1, Math.min(1, (alvo.x - (r.left + r.width / 2)) / alcance)) * OLHAR_X;
-    const y = Math.max(-1, Math.min(1, (alvo.y - (r.top + r.height * 0.45)) / alcance)) * OLHAR_Y;
+    const x = limitar((alvo.x - (r.left + r.width / 2)) / alcance) * OLHAR_X;
+    const y = limitar((alvo.y - (r.top + r.height * 0.45)) / alcance) * OLHAR_Y;
     if (Math.abs(x - s.x) < PASSO_MINIMO && Math.abs(y - s.y) < PASSO_MINIMO) continue;
     s.x = x;
     s.y = y;
@@ -294,9 +311,7 @@ function mirarTodos(agora: number) {
 }
 
 function pedirQuadro() {
-  if (quadroPendente) return;
-  quadroPendente = true;
-  requestAnimationFrame(mirarTodos);
+  if (!quadroPendente && !esperaDoPasso) quadroPendente = requestAnimationFrame(mirarTodos);
 }
 
 function aoMoverPonteiro(e: PointerEvent) {
@@ -304,11 +319,16 @@ function aoMoverPonteiro(e: PointerEvent) {
   pedirQuadro();
 }
 
+function aoRolar() {
+  window.clearTimeout(esperaDaRolagem);
+  esperaDaRolagem = window.setTimeout(pedirQuadro, ESPERA_DEPOIS_DE_ROLAR);
+}
+
 function seguirOlhar(el: HTMLElement) {
   if (seguidores.size === 0) {
     window.addEventListener("pointermove", aoMoverPonteiro, { passive: true });
     window.addEventListener("pointerdown", aoMoverPonteiro, { passive: true });
-    window.addEventListener("scroll", pedirQuadro, { passive: true });
+    window.addEventListener("scroll", aoRolar, { passive: true });
     document.addEventListener("focusin", pedirQuadro);
     document.addEventListener("focusout", pedirQuadro);
   }
@@ -319,10 +339,52 @@ function seguirOlhar(el: HTMLElement) {
     if (seguidores.size > 0) return;
     window.removeEventListener("pointermove", aoMoverPonteiro);
     window.removeEventListener("pointerdown", aoMoverPonteiro);
-    window.removeEventListener("scroll", pedirQuadro);
+    window.removeEventListener("scroll", aoRolar);
+    window.clearTimeout(esperaDaRolagem);
+    window.clearTimeout(esperaDoPasso);
+    esperaDoPasso = 0;
     document.removeEventListener("focusin", pedirQuadro);
     document.removeEventListener("focusout", pedirQuadro);
   };
+}
+
+// ---- a piscada ----
+// Uma piscada rápida de tempos em tempos, sorteados para os Ottos da página não
+// piscarem todos juntos. Era uma animação CSS sem fim, e o navegador recalculava
+// o estilo dela a cada quadro da página, também nos 4 segundos em que o olho fica
+// parado; somada à dos outros Ottos, ocupava o processador o tempo todo. A
+// camada dos olhos é fixa (styles.css), então piscar não redesenha nada.
+
+const PISCADA: Keyframe[] = [
+  { transform: "scaleY(1)", easing: "ease" },
+  { transform: "scaleY(0.08)", offset: 0.44, easing: "ease" },
+  { transform: "scaleY(1)" },
+];
+const DURACAO_DA_PISCADA = 400; // ms
+const INTERVALO_DA_PISCADA = [3400, 5400]; // ms, sorteado entre os dois
+/** A primeira sai mais cedo: o Otto da cena do topo muda de cara a cada ~1,5 s, e
+    esperando o intervalo inteiro ele quase nunca piscaria. */
+const PRIMEIRA_PISCADA = [1500, 4000];
+
+function piscarDeTemposEmTempos(olhos: Element) {
+  if (typeof olhos.animate !== "function") return () => {};
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  let timer = 0;
+  const agendar = (primeira = false) => {
+    const [min, max] = primeira ? PRIMEIRA_PISCADA : INTERVALO_DA_PISCADA;
+    timer = window.setTimeout(
+      () => {
+        // fora da tela ou com a aba escondida não pisca, mas segue agendando
+        if (!document.hidden && !olhos.closest("[data-otto-fora]")) {
+          olhos.animate(PISCADA, DURACAO_DA_PISCADA);
+        }
+        agendar();
+      },
+      min + Math.random() * (max - min),
+    );
+  };
+  agendar(true);
+  return () => window.clearTimeout(timer);
 }
 
 // ---- o Otto ----
@@ -353,6 +415,7 @@ export function Otto({
   olhar,
 }: OttoProps) {
   const raiz = useRef<HTMLSpanElement>(null);
+  const olhos = useRef<SVGSVGElement>(null);
   useEffect(() => {
     const el = raiz.current;
     if (!el) return;
@@ -375,6 +438,11 @@ export function Otto({
   const brilhoCor = st.cor ?? "#5f8cff";
   const brilhoForca = estado === "offline" ? 0.08 : st.cor ? 0.3 : 0.16;
   const pisca = st.olhos === "pontos" || st.olhos === "olhando";
+  useEffect(() => {
+    const el = olhos.current;
+    if (!animado || !pisca || !el) return;
+    return piscarDeTemposEmTempos(el);
+  }, [animado, pisca]);
   const corDoBrilho = estado === "concluido" && st.cor ? misturar(st.cor, "#ffffff", 0.3) : null;
   const tudo = { x: 0, y: 0, width: 240, height: 240 };
   const u = (s: string) => `url(#${id}${s})`;
@@ -384,6 +452,7 @@ export function Otto({
       className={cn(
         "otto relative inline-block aspect-square shrink-0",
         animado && "otto-vivo",
+        seguirMouse && "otto-segue",
         className,
       )}
       ref={raiz}
@@ -392,11 +461,14 @@ export function Otto({
       aria-label={rotulo}
       aria-hidden={rotulo ? undefined : true}
     >
-      {/* Três camadas sobrepostas, no mesmo enquadramento. O corpo, com os filtros
+      {/* Camadas sobrepostas, no mesmo enquadramento. O corpo, com os filtros
           caros, só se desenha quando o estado muda. O rosto anda inteiro (o olhar
-          move a camada, sem redesenhar nada) e os enfeites animam por cima sem
-          repintar o corpo. Num desenho só, cada piscada ou passo do olhar refazia
-          todos os desfoques, e o site travava. */}
+          move a camada, sem redesenhar nada) e os enfeites animam sem repintar o
+          corpo. Num desenho só, cada piscada ou passo do olhar refazia todos os
+          desfoques, e o site travava.
+          Os enfeites vêm ANTES do rosto: nenhum encosta nele, e assim o que já
+          parou de animar fica desenhado junto com o corpo. Depois do rosto, cada
+          um virava mais uma camada só por estar por cima de outra. */}
       <span className="otto-corpo absolute inset-0 block">
         <svg viewBox="8 16 224 224" className={CAMADA} aria-hidden>
           <defs>
@@ -516,52 +588,6 @@ export function Otto({
           <circle cx={120} cy={163} r={2.7} fill={luz} />
         </svg>
 
-        {/* rosto: bochechas e olhos andam juntos quando ele olha para os lados. Os
-            olhos são uma camada à parte para a piscada ser só da placa de vídeo. */}
-        <span className="otto-olhar absolute inset-0 block">
-          <svg viewBox="8 16 224 224" className={CAMADA} aria-hidden>
-            <defs>
-              <filter id={`${id}rb`} x="-60%" y="-60%" width="220%" height="220%">
-                <feGaussianBlur stdDeviation="3" />
-              </filter>
-            </defs>
-            <ellipse
-              cx={80}
-              cy={122}
-              rx={10}
-              ry={6}
-              fill="#ff6f91"
-              opacity={0.5}
-              filter={u("rb")}
-            />
-            <ellipse
-              cx={160}
-              cy={122}
-              rx={10}
-              ry={6}
-              fill="#ff6f91"
-              opacity={0.5}
-              filter={u("rb")}
-            />
-          </svg>
-          <svg viewBox="8 16 224 224" className={cn(CAMADA, pisca && "otto-pisca")} aria-hidden>
-            <defs>
-              <filter id={`${id}eg`} filterUnits="userSpaceOnUse" {...tudo}>
-                <feDropShadow
-                  dx="0"
-                  dy="0"
-                  stdDeviation="3.2"
-                  floodColor={luz}
-                  floodOpacity=".95"
-                />
-              </filter>
-            </defs>
-            <g filter={u("eg")}>
-              <OlhosDoOtto tipo={st.olhos} />
-            </g>
-          </svg>
-        </span>
-
         {/* enfeites: cada pedaço que anima é uma camada à parte, e a animação move a
             camada inteira — isso a placa de vídeo faz sem ocupar o processador. */}
         {st.balao && st.cor && (
@@ -630,6 +656,57 @@ export function Otto({
             </g>
           </svg>
         )}
+
+        {/* rosto: bochechas e olhos andam juntos quando ele olha para os lados. Os
+            olhos são uma camada à parte para a piscada ser só da placa de vídeo. */}
+        <span className="otto-olhar absolute inset-0 block">
+          <svg viewBox="8 16 224 224" className={CAMADA} aria-hidden>
+            <defs>
+              <filter id={`${id}rb`} x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="3" />
+              </filter>
+            </defs>
+            <ellipse
+              cx={80}
+              cy={122}
+              rx={10}
+              ry={6}
+              fill="#ff6f91"
+              opacity={0.5}
+              filter={u("rb")}
+            />
+            <ellipse
+              cx={160}
+              cy={122}
+              rx={10}
+              ry={6}
+              fill="#ff6f91"
+              opacity={0.5}
+              filter={u("rb")}
+            />
+          </svg>
+          <svg
+            ref={olhos}
+            viewBox="8 16 224 224"
+            className={cn(CAMADA, pisca && "otto-pisca")}
+            aria-hidden
+          >
+            <defs>
+              <filter id={`${id}eg`} filterUnits="userSpaceOnUse" {...tudo}>
+                <feDropShadow
+                  dx="0"
+                  dy="0"
+                  stdDeviation="3.2"
+                  floodColor={luz}
+                  floodOpacity=".95"
+                />
+              </filter>
+            </defs>
+            <g filter={u("eg")}>
+              <OlhosDoOtto tipo={st.olhos} />
+            </g>
+          </svg>
+        </span>
       </span>
     </span>
   );

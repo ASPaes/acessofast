@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Otto, type OttoEstado } from "@/components/otto/otto";
 import { cn } from "@/lib/utils";
@@ -115,9 +115,14 @@ function Computador({ fase }: { fase: Fase }) {
 export function OttoCena() {
   const [passo, setPasso] = useState(ROTEIRO.length - 1);
   const fase = ROTEIRO[passo].fase;
+  const raiz = useRef<HTMLDivElement>(null);
 
+  // Fora da tela o laço para e, na volta, segue da fase em que estava: cada fase
+  // redesenha o Otto e o computador, e rodando escondido isso pesava na rolagem.
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const el = raiz.current;
+    if (!el) return;
     let atual = 0;
     let timer = 0;
     const avancar = () => {
@@ -127,8 +132,15 @@ export function OttoCena() {
         avancar();
       }, ROTEIRO[atual].dura);
     };
-    avancar();
-    return () => window.clearTimeout(timer);
+    const observador = new IntersectionObserver(([entrada]) => {
+      window.clearTimeout(timer);
+      if (entrada.isIntersecting) avancar();
+    });
+    observador.observe(el);
+    return () => {
+      observador.disconnect();
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const ligado = fase !== "problema";
@@ -136,7 +148,7 @@ export function OttoCena() {
   const resolveu = fase === "resolvido";
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div ref={raiz} className="flex flex-col items-center gap-3">
       <div className="flex items-center gap-2 sm:gap-3">
         {/* O Otto da cena é também a porta para a página dele: mascote atrai clique. */}
         <Link
