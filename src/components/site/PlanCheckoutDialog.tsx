@@ -56,6 +56,10 @@ const inputCls =
 
 const GENERIC_ERROR = "Não foi possível concluir agora. Tente novamente em instantes.";
 
+// Quem já tem conta contrata pelo painel: o checkout do site só cria conta nova
+// (create-checkout-prod v8 recusa o e-mail cadastrado antes de cobrar).
+const PAINEL_URL = "https://app.acessofast.com.br";
+
 const ERROR_MESSAGES: Record<string, string> = {
   trial_already_used: "Este CPF/CNPJ já utilizou o período de teste.",
   email_already_registered: "Já existe uma conta com este e-mail. Faça login.",
@@ -69,7 +73,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 /** O corpo `{ error: "codigo" }` de uma resposta != 2xx chega em error.context (Response). */
-async function messageFor(error: unknown): Promise<string> {
+async function messageFor(error: unknown): Promise<{ code: string; message: string }> {
   let body: { error?: string; reason?: string } | undefined;
   try {
     const context = (
@@ -79,9 +83,10 @@ async function messageFor(error: unknown): Promise<string> {
   } catch {
     // corpo ausente, não-JSON ou já consumido: cai na mensagem genérica.
   }
+  const code = body?.error ?? "";
   // O voucher pode ter caducado entre a validação na digitação e o envio.
-  if (body?.error === "promo_code_invalid") return promoReasonMessage(body.reason);
-  return ERROR_MESSAGES[body?.error ?? ""] ?? GENERIC_ERROR;
+  if (code === "promo_code_invalid") return { code, message: promoReasonMessage(body?.reason) };
+  return { code, message: ERROR_MESSAGES[code] ?? GENERIC_ERROR };
 }
 
 const TITLES: Record<DialogAction, (planName: string, trialDays: number) => string> = {
@@ -236,7 +241,21 @@ export function PlanCheckoutDialog({
           },
         });
         if (error) {
-          toast.error(await messageFor(error));
+          const { code, message } = await messageFor(error);
+          if (code === "email_already_registered") {
+            toast.error("Este e-mail já tem conta no AcessoFast.", {
+              description: "Entre no painel com ele para contratar ou renovar o plano.",
+              action: {
+                label: "Abrir o painel",
+                onClick: () => {
+                  window.location.href = PAINEL_URL;
+                },
+              },
+              duration: 15000,
+            });
+          } else {
+            toast.error(message);
+          }
           setStatus("idle");
           return;
         }
@@ -257,7 +276,7 @@ export function PlanCheckoutDialog({
         body: { ...base, document: form.documento.replace(/\D/g, "") },
       });
       if (error) {
-        toast.error(await messageFor(error));
+        toast.error((await messageFor(error)).message);
         setStatus("idle");
         return;
       }
