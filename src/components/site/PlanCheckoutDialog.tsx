@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, CheckCircle2, TicketPercent, AlertCircle, Zap } from "lucide-react";
+import { Loader2, CheckCircle2, TicketPercent, AlertCircle, Zap, Building2 } from "lucide-react";
 
 import {
   Dialog,
@@ -56,13 +56,17 @@ const inputCls =
 
 const GENERIC_ERROR = "Não foi possível concluir agora. Tente novamente em instantes.";
 
-// Quem já tem conta contrata pelo painel: o checkout do site só cria conta nova
-// (create-checkout-prod v8 recusa o e-mail cadastrado antes de cobrar).
+// Quem já tem conta contrata pelo painel. O checkout do site cria conta nova, a
+// não ser que o CNPJ informado já tenha conta: aí a compra vai para ela
+// (create-checkout-prod v10). E-mail cadastrado sem esse CNPJ é recusado (v8).
 const PAINEL_URL = "https://app.acessofast.com.br";
 
 const ERROR_MESSAGES: Record<string, string> = {
   trial_already_used: "Este CPF/CNPJ já utilizou o período de teste.",
   email_already_registered: "Já existe uma conta com este e-mail. Faça login.",
+  cnpj_has_active_plan: "Este CNPJ já tem um plano ativo. Para trocar de plano, entre no painel.",
+  cnpj_account_needs_support:
+    "Este CNPJ já tem conta no AcessoFast. Fale com a gente para contratar.",
   invalid_document: "CPF ou CNPJ inválido.",
   plan_not_eligible: "Este plano não está disponível para esta ação.",
   plan_not_self_serve: "Este plano não está disponível para esta ação.",
@@ -118,6 +122,9 @@ export function PlanCheckoutDialog({
   const [form, setForm] = useState<Form>(empty);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
+  // O CNPJ informado já tem conta: antes de ir ao pagamento, explica que o plano
+  // entra nela. Guarda o link do checkout, que já foi aberto ligado à conta.
+  const [contaExistente, setContaExistente] = useState<{ checkoutUrl: string } | null>(null);
   const [promo, setPromo] = useState("");
   const [promoState, setPromoState] = useState<PromoState>({ status: "idle" });
   // O pai zera o plano ao fechar; guardar o último mantém o título estável na animação de saída.
@@ -129,6 +136,7 @@ export function PlanCheckoutDialog({
     setForm(empty);
     setErrors({});
     setStatus("idle");
+    setContaExistente(null);
     setPromo("");
     setPromoState({ status: "idle" });
   }, [open, planCode, planName, action, billingCycle]);
@@ -139,11 +147,12 @@ export function PlanCheckoutDialog({
 
   const usandoVoucher = showsVoucher && promo.trim().length > 0;
 
-  // O assinar não pede documento: quem coleta é o checkout do Asaas. Com voucher
-  // ele vira obrigatório, porque é o doc_hash que impede a MESMA empresa de usar
-  // o MESMO voucher duas vezes (uq_promo_redemptions_code_doc). Sem ele o único
-  // limite seria o teto global de usos do código.
+  // No assinar o documento é opcional: serve para achar a conta que a empresa já
+  // tem (mesmo CNPJ = o plano entra nela). Com voucher ele vira obrigatório,
+  // porque é o doc_hash que impede a MESMA empresa de usar o MESMO voucher duas
+  // vezes (uq_promo_redemptions_code_doc).
   const needsDocument = plan.action !== "subscribe" || usandoVoucher;
+  const showsDocument = plan.action === "subscribe" || needsDocument;
 
   /* Mesma query do Pricing (mesma chave = mesmo cache): o aviso aqui repete o
      que a vitrine prometeu, para o valor do checkout não chegar sem explicação. */
@@ -198,11 +207,10 @@ export function PlanCheckoutDialog({
     if (!form.empresa.trim()) e.empresa = "Informe sua empresa.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "E-mail inválido.";
     if (form.telefone.replace(/\D/g, "").length < 10) e.telefone = "Telefone inválido.";
-    if (needsDocument) {
-      const digits = form.documento.replace(/\D/g, "");
-      if (digits.length !== 11 && digits.length !== 14) {
-        e.documento = "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).";
-      }
+    // Opcional no assinar sem voucher, mas, se veio preenchido, tem que ser válido.
+    const digits = form.documento.replace(/\D/g, "");
+    if ((needsDocument || digits.length > 0) && digits.length !== 11 && digits.length !== 14) {
+      e.documento = "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).";
     }
     if (!form.consentimento_lgpd) e.consentimento_lgpd = "É necessário aceitar.";
     setErrors(e);
@@ -217,6 +225,7 @@ export function PlanCheckoutDialog({
     setStatus("loading");
 
     const codigoAplicado = promoState.status === "valid" ? promoState.info.code : undefined;
+    const documento = form.documento.replace(/\D/g, "");
     // Revendedor do link /r/<codigo> que trouxe este navegador (lib/indicacao).
     const indicacao = lerIndicacao();
 
@@ -236,15 +245,28 @@ export function PlanCheckoutDialog({
           body: {
             ...base,
             billing_cycle: plan.billingCycle === "anual" ? "annual" : "monthly",
-            // Só vai junto com voucher: é o que amarra o resgate à empresa.
-            ...(needsDocument ? { document: form.documento.replace(/\D/g, "") } : {}),
+            // Com voucher, amarra o resgate à empresa. Sem voucher, acha a conta
+            // que já existe com este CNPJ.
+            ...(documento ? { document: documento } : {}),
           },
         });
         if (error) {
           const { code, message } = await messageFor(error);
           if (code === "email_already_registered") {
             toast.error("Este e-mail já tem conta no AcessoFast.", {
-              description: "Entre no painel com ele para contratar ou renovar o plano.",
+              description:
+                "Entre no painel com ele para contratar ou renovar o plano, ou informe o CNPJ da empresa.",
+              action: {
+                label: "Abrir o painel",
+                onClick: () => {
+                  window.location.href = PAINEL_URL;
+                },
+              },
+              duration: 15000,
+            });
+          } else if (code === "cnpj_has_active_plan") {
+            toast.error("Este CNPJ já tem um plano ativo no AcessoFast.", {
+              description: "Para trocar de plano, entre no painel e abra o Financeiro.",
               action: {
                 label: "Abrir o painel",
                 onClick: () => {
@@ -259,9 +281,15 @@ export function PlanCheckoutDialog({
           setStatus("idle");
           return;
         }
-        const checkoutUrl = (data as { checkout_url?: string } | null)?.checkout_url;
+        const resposta = data as { checkout_url?: string; conta_existente?: boolean } | null;
+        const checkoutUrl = resposta?.checkout_url;
         if (!checkoutUrl) {
           toast.error(GENERIC_ERROR);
+          setStatus("idle");
+          return;
+        }
+        if (resposta?.conta_existente === true) {
+          setContaExistente({ checkoutUrl });
           setStatus("idle");
           return;
         }
@@ -273,7 +301,7 @@ export function PlanCheckoutDialog({
       // Individual grátis provisiona sem expiração; trial nasce com 7 dias.
       const fn = plan.action === "free" ? "start-free-prod" : "start-trial-prod";
       const { data, error } = await supabase.functions.invoke(fn, {
-        body: { ...base, document: form.documento.replace(/\D/g, "") },
+        body: { ...base, document: documento },
       });
       if (error) {
         toast.error((await messageFor(error)).message);
@@ -298,19 +326,23 @@ export function PlanCheckoutDialog({
     onOpenChange(next);
   };
 
-  // Renderizado em posições diferentes conforme o fluxo (ver o JSX abaixo).
   const campoDocumento = (
     <Field
-      label={plan.action === "subscribe" ? "CPF ou CNPJ (para o voucher)" : "CPF ou CNPJ"}
+      label={needsDocument ? "CNPJ ou CPF" : "CNPJ ou CPF (opcional)"}
       error={errors.documento}
     >
       <input
         className={inputCls}
         value={form.documento}
         onChange={(e) => set("documento", e.target.value)}
-        placeholder="000.000.000-00 ou 00.000.000/0000-00"
+        placeholder="00.000.000/0000-00 ou 000.000.000-00"
         inputMode="numeric"
       />
+      {plan.action === "subscribe" && !errors.documento && (
+        <span className="mt-1.5 block text-sm text-text-muted">
+          Já usa o AcessoFast? Com o CNPJ da empresa, o plano é ativado na conta que vocês já têm.
+        </span>
+      )}
     </Field>
   );
 
@@ -337,6 +369,63 @@ export function PlanCheckoutDialog({
               className="mt-6 inline-flex h-11 items-center justify-center rounded-btn bg-primary px-8 text-[15px] font-semibold text-primary-foreground shadow-soft transition-all hover:bg-primary-hover"
             >
               Fechar
+            </button>
+          </div>
+        ) : contaExistente ? (
+          <div className="py-2">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand/15 text-brand">
+              <Building2 className="h-6 w-6" strokeWidth={1.75} />
+            </div>
+            <DialogHeader>
+              <DialogTitle className="mt-4 text-xl font-bold tracking-tight text-text">
+                Este CNPJ já tem conta no AcessoFast
+              </DialogTitle>
+              <DialogDescription className="text-[15px] text-text-muted">
+                A assinatura vai para a conta que a empresa já tem.
+              </DialogDescription>
+            </DialogHeader>
+            <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed text-text">
+              <li className="flex gap-2.5">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-success" />
+                <span>
+                  O plano {plan.planName} é ativado nessa conta assim que o pagamento for
+                  confirmado.
+                </span>
+              </li>
+              <li className="flex gap-2.5">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-success" />
+                <span>
+                  Continuam os mesmos usuários, computadores e configurações. Ninguém precisa criar
+                  conta nova nem instalar nada de novo.
+                </span>
+              </li>
+              <li className="flex gap-2.5">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-success" />
+                <span>
+                  O painel continua com os logins que a empresa já usa. Quem ainda não tem acesso
+                  pede ao administrador da conta.
+                </span>
+              </li>
+            </ul>
+            <button
+              type="button"
+              disabled={status === "loading"}
+              onClick={() => {
+                setStatus("loading");
+                window.location.href = contaExistente.checkoutUrl;
+              }}
+              className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-btn bg-primary text-[15px] font-semibold text-primary-foreground shadow-soft transition-all hover:bg-primary-hover disabled:opacity-70"
+            >
+              {status === "loading" && <Loader2 className="h-4 w-4 animate-spin" />}
+              {status === "loading" ? "Redirecionando…" : "Continuar para o pagamento"}
+            </button>
+            <button
+              type="button"
+              disabled={status === "loading"}
+              onClick={() => setContaExistente(null)}
+              className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-btn text-[15px] font-medium text-text-muted transition-colors hover:text-text disabled:opacity-70"
+            >
+              Voltar
             </button>
           </div>
         ) : (
@@ -368,7 +457,7 @@ export function PlanCheckoutDialog({
                   {showsVoucher && (
                     <span className="text-text-muted">
                       {" "}
-                      Não acumula com voucher: vale o maior desconto.
+                      O voucher soma: o desconto dele entra em cima deste preço.
                     </span>
                   )}
                 </span>
@@ -412,10 +501,7 @@ export function PlanCheckoutDialog({
                     autoComplete="tel"
                   />
                 </Field>
-                {/* No assinar o documento só existe por causa do voucher, então
-                    ele vem DEPOIS do código — aparecer acima empurraria o input
-                    que a pessoa está digitando. */}
-                {needsDocument && plan.action !== "subscribe" && campoDocumento}
+                {showsDocument && campoDocumento}
                 {showsVoucher && (
                   <Field label="Voucher (opcional)">
                     <input
@@ -432,7 +518,6 @@ export function PlanCheckoutDialog({
                     <PromoFeedback state={promoState} action={plan.action} />
                   </Field>
                 )}
-                {needsDocument && plan.action === "subscribe" && campoDocumento}
               </div>
 
               <label className="mt-5 flex items-start gap-3">
